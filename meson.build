@@ -272,7 +272,8 @@ executable('commnode',
 ########################################
 ### Public headers                   ###
 ########################################
-install_headers('include/zmqnet.hpp', 'include/zmqnet.h')
+install_headers('include/zmqnet.hpp', 'include/zmqnet.h',
+                'include/UnalignedFlatArrayMessageReader.hpp')
 
 ########################################
 ### pkg-config file                  ###

@@ -70,10 +70,12 @@ pkg-config --modversion libzmq capnp
 pkg-config --variable=prefix libzmq capnp
 ```
 
-zmqnet needs the bundled Cap'n Proto commit (it uses
-`capnp::UnalignedFlatArrayMessageReader`, and dependents use the HPE
-`kj::Array::forceReleaseAsBytes()` patch), so the Spack recipe pins
-`capnproto@=0.8-dev`.
+zmqnet itself no longer needs the bundled Cap'n Proto commit: it reads
+unaligned buffers through `zmqnet::UnalignedFlatArrayMessageReader`, a
+wrapper over `capnp::FlatArrayMessageReader` in the installed header
+`UnalignedFlatArrayMessageReader.hpp` that dependents can use as well.
+The Spack recipe still pins `capnproto@=0.8-dev` because dependents use
+the HPE `kj::Array::forceReleaseAsBytes()` patch.
 
 For an existing build configured by the bootstrap script, clear its saved
 libzmq forced fallback while leaving cppzmq unchanged. `--clearcache` drops
@@ -112,8 +114,10 @@ installation rather than an unrelated compiler on `PATH`. Use the patched
 Cap'n Proto package from the tools Spack repository to retain the
 `kj::Array<T>::forceReleaseAsBytes()` API needed by downstream packages.
 The zmqnet recipe pins `capnproto@0.8-dev` to the bundled commit
-`0c9fabb2da55733d7c52d4318d05e24e2bffacaa`: newer releases such as 0.10.2
-also lack `capnp::UnalignedFlatArrayMessageReader`, which zmqnet uses.
+`0c9fabb2da55733d7c52d4318d05e24e2bffacaa` for that patch; zmqnet itself no
+longer uses `capnp::UnalignedFlatArrayMessageReader` (the installed
+`UnalignedFlatArrayMessageReader.hpp` header provides a replacement) and
+also builds against newer releases such as 0.10.2.
 After replacing a dependency version in an existing build, add `--clearcache`
 to the reconfigure command above to discard cached dependency paths (Meson
 1.3 or newer).
