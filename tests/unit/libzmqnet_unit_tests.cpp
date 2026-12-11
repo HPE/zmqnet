@@ -11,6 +11,9 @@
 #include "gtest/gtest.h"
 
 #include "zmqnet.hpp"
+#include "libzmqnet/libzmqnet.hpp"
+
+#include <vector>
 
 class ZmqnetUnitTest : public ::testing::Test
 {
@@ -42,6 +45,68 @@ TEST_F(ZmqnetUnitTest, ByteArrayTest)
 
 		EXPECT_EQ(buf_len, buf_array.size());
 		EXPECT_EQ(::memcmp(buf, buf_array.begin(), buf_len), 0);
+	}
+}
+
+TEST_F(ZmqnetUnitTest, UnalignedFlatArrayMessageReaderTest)
+{
+	capnp::MallocMessageBuilder builder;
+	auto request = builder.initRoot<TopologyRequest>();
+	request.setNodeHostname("testhost");
+
+	auto const words = capnp::messageToFlatArray(builder);
+	auto const bytes = words.asBytes();
+
+	// Buffer with room to offset the message by one byte
+	auto buf = std::vector<kj::byte>(bytes.size() + alignof(capnp::word));
+
+	// Aligned input is read in place without copying
+	{ auto* const alignedStart = buf.data();
+		ASSERT_TRUE(reinterpret_cast<uintptr_t>(alignedStart) % alignof(capnp::word) == 0);
+		::memcpy(alignedStart, bytes.begin(), bytes.size());
+
+		auto reader = zmqnet::UnalignedFlatArrayMessageReader{kj::arrayPtr(alignedStart, bytes.size())};
+		EXPECT_TRUE(reader.getRoot<TopologyRequest>().getNodeHostname() == "testhost");
+
+		auto* const segment = reinterpret_cast<kj::byte const*>(reader.getSegment(0).begin());
+		EXPECT_TRUE((segment >= buf.data()) && (segment < buf.data() + buf.size()));
+	}
+
+	// Unaligned input is copied into aligned storage
+	{ auto* const unalignedStart = buf.data() + 1;
+		ASSERT_TRUE(reinterpret_cast<uintptr_t>(unalignedStart) % alignof(capnp::word) != 0);
+		::memcpy(unalignedStart, bytes.begin(), bytes.size());
+
+		auto reader = zmqnet::UnalignedFlatArrayMessageReader{kj::arrayPtr(unalignedStart, bytes.size())};
+		EXPECT_TRUE(reader.getRoot<TopologyRequest>().getNodeHostname() == "testhost");
+
+		auto* const segment = reinterpret_cast<kj::byte const*>(reader.getSegment(0).begin());
+		EXPECT_TRUE(reinterpret_cast<uintptr_t>(segment) % alignof(capnp::word) == 0);
+		EXPECT_TRUE((segment < buf.data()) || (segment >= buf.data() + buf.size()));
+	}
+
+	// A size that is not a whole number of words is copied and zero-padded,
+	// not truncated: the message still parses with its content intact
+	{ auto oddBuf = std::vector<kj::byte>(bytes.size() + 3);
+		memcpy(oddBuf.data(), bytes.begin(), bytes.size());
+
+		auto reader = zmqnet::UnalignedFlatArrayMessageReader{
+			kj::arrayPtr(oddBuf.data(), oddBuf.size())};
+		EXPECT_TRUE(reader.getRoot<TopologyRequest>().getNodeHostname() == "testhost");
+
+		auto* const segment = reinterpret_cast<kj::byte const*>(reader.getSegment(0).begin());
+		EXPECT_TRUE((segment < oddBuf.data()) || (segment >= oddBuf.data() + oddBuf.size())); // copied out
+	}
+
+	// ReaderStorage reads a tagged zmq message, including reader reconstruction on move
+	{ auto tagged = net::builderToTaggedMessage(0x42, builder);
+		auto const taggedBytes = tagged.asBytes();
+
+		auto storage = net::ReaderStorage{zmq::message_t{taggedBytes.begin(), taggedBytes.size()}};
+		auto moved = std::move(storage);
+
+		EXPECT_EQ(moved.getTag(), 0x42);
+		EXPECT_TRUE(moved.getRoot<TopologyRequest>().getNodeHostname() == "testhost");
 	}
 }
 

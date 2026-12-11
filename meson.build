@@ -166,17 +166,35 @@ pkgconfig.generate(lrle_bitset_lib,
 ### subprojects/cppzmq               ###
 ########################################
 
-cmake = import('cmake')
-opts = cmake.subproject_options()
-opts.set_install(true)
-opts.add_cmake_defines({
-  'CPPZMQ_BUILD_TESTS': false,
-  'ENABLE_DRAFTS': true,
-  'CMAKE_PREFIX_PATH': libzmq_dep.get_variable('prefix', default_value: ''),
-})
-
-cppzmq_proj = cmake.subproject('cppzmq', options: opts)
-raw_cppzmq_dep = cppzmq_proj.dependency('cppzmq')
+# Prefer an external cppzmq (e.g. provided by Spack); fall back to the
+# CMake subproject otherwise or when forced by bootstrap.sh.
+cppzmq_forced = get_option('wrap_mode') == 'forcefallback' \
+  or get_option('force_fallback_for').contains('cppzmq')
+raw_cppzmq_dep = dependency('cppzmq',
+  method: 'pkg-config',
+  required: false,
+  allow_fallback: false,
+)
+if not raw_cppzmq_dep.found() and get_option('wrap_mode') == 'nofallback' and not cppzmq_forced
+  error('cppzmq not found and fallback dependencies are disabled')
+endif
+if cppzmq_forced or not raw_cppzmq_dep.found()
+  cmake = import('cmake')
+  cppzmq_options = cmake.subproject_options()
+  if libzmq_dep.type_name() == 'internal'
+    cppzmq_options.add_cmake_defines({
+      'CMAKE_PREFIX_PATH': libzmq_dep.get_variable('prefix'),
+    })
+  endif
+  cppzmq_options.add_cmake_defines({'CPPZMQ_BUILD_TESTS': false})
+  cppzmq_subproject = cmake.subproject('cppzmq', options: cppzmq_options)
+  raw_cppzmq_dep = cppzmq_subproject.dependency('cppzmq')
+  meson.add_install_script(
+    'tools/install-cppzmq.sh',
+    meson.current_source_dir() / 'subprojects/cppzmq',
+    get_option('includedir'),
+  )
+endif
 
 # Wrap the dependency to export -DZMQ_BUILD_DRAFT_API to all consumers
 cppzmq_dep = declare_dependency(
@@ -184,8 +202,6 @@ cppzmq_dep = declare_dependency(
   dependencies: [raw_cppzmq_dep],
 )
 meson.override_dependency('cppzmq', cppzmq_dep)
-
-meson.add_install_script('tools/install-cppzmq-headers.sh')
 
 ########################################
 ### src/libzmqnet: libzmqnet         ###
@@ -256,7 +272,8 @@ executable('commnode',
 ########################################
 ### Public headers                   ###
 ########################################
-install_headers('include/zmqnet.hpp', 'include/zmqnet.h')
+install_headers('include/zmqnet.hpp', 'include/zmqnet.h',
+                'include/UnalignedFlatArrayMessageReader.hpp')
 
 ########################################
 ### pkg-config file                  ###
@@ -279,10 +296,20 @@ configure_file(
 ########################################
 ### tests/unit                       ###
 ########################################
-cmake = import('cmake')
-googletest_subproject = cmake.subproject('googletest')
-gtest_dep = googletest_subproject.dependency('gtest')
-gmock_dep = googletest_subproject.dependency('gmock')
+# Prefer an external googletest (e.g. provided by Spack); fall back to
+# building the CMake subproject when no external installation is found or
+# when the fallback is forced. allow_fallback: false keeps these probes from
+# implicitly configuring the wrap subproject under --force-fallback-for.
+googletest_forced = get_option('wrap_mode') == 'forcefallback' \
+  or get_option('force_fallback_for').contains('googletest')
+gtest_dep = dependency('gtest', method: 'pkg-config', required: false, allow_fallback: false)
+gmock_dep = dependency('gmock', method: 'pkg-config', required: false, allow_fallback: false)
+if googletest_forced or not gtest_dep.found() or not gmock_dep.found()
+  cmake = import('cmake')
+  googletest_subproject = cmake.subproject('googletest')
+  gtest_dep = googletest_subproject.dependency('gtest')
+  gmock_dep = googletest_subproject.dependency('gmock')
+endif
 googletest_dep = [gtest_dep, gmock_dep]
 
 #gtest_root = 'tests/support/googletest/googletest'
