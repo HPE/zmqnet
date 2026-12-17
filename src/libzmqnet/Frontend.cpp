@@ -558,7 +558,7 @@ zmqnet::detail::Frontend::Frontend(int const app_id, long int const session_id, 
 	// Wait for all children to send ready over data socket
 	log("waiting for ready report\n");
 	auto reader = net::recv_MessageReader(m_downstream->data_socket);
-	auto response = reader.getRoot<NetworkResponse>();
+	[[maybe_unused]] auto response = reader.getRoot<NetworkResponse>();
 	assert(response.isReady());
 
 	// Wait for all children to subscribe to the control socket
@@ -636,7 +636,7 @@ zmqnet::detail::Frontend::Frontend(int const app_id, long int const session_id, 
 	{ auto reader = net::recv_MessageReader(m_downstream->data_socket);
 		auto response = reader.getRoot<NetworkResponse>();
 		assert(response.isCommunicator());
-		auto communicator = response.getCommunicator();
+		[[maybe_unused]] auto communicator = response.getCommunicator();
 		assert(communicator.getCommunicatorId() == net::communicator_ids::AllNodes);
 
 		auto descendants_buf = response.getCommunicator().getNodes().asBytes();
@@ -875,7 +875,7 @@ zmqnet::Communicator zmqnet::SyncFrontend::registerCommunicator(const RankSet &r
 
 	// Wait for acknowledgement
 	auto reader = net::recv_MessageReader(m_downstream->data_socket);
-	auto response = reader.getRoot<NetworkResponse>();
+	[[maybe_unused]] auto response = reader.getRoot<NetworkResponse>();
 	assert(response.isCommunicator() && (response.getCommunicator().getCommunicatorId() == communicator.id));
 
 	auto const communicator_ms = get_milliseconds() - start_ms;
@@ -940,7 +940,7 @@ static auto register_stream(zmq::socket_t& control_socket, zmq::socket_t& data_s
 
 	// Wait for acknowledgement
 	auto reader = net::recv_MessageReader(data_socket);
-	auto response = reader.getRoot<NetworkResponse>();
+	[[maybe_unused]] auto response = reader.getRoot<NetworkResponse>();
 	assert(response.isStream() && (response.getStream().getStreamId() == streamId));
 
 	auto const stream_ms = get_milliseconds() - start_ms;
@@ -1051,7 +1051,7 @@ void zmqnet::SyncFrontend::runExit()
 
 	// Wait for exit response
 	auto reader = net::recv_MessageReader(m_downstream->data_socket);
-	auto response = reader.getRoot<NetworkResponse>();
+	[[maybe_unused]] auto response = reader.getRoot<NetworkResponse>();
 	assert(response.isExit());
 
 	log("exit completed\n");

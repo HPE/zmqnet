@@ -1308,7 +1308,7 @@ static void layered(zmq::context_t& ctx,
 	// Wait for leaf start command from frontend and relay
 	log("children launched, waiting for rest of network to launch\n");
 	{ auto reader = net::recv_MessageReader(upstream.control_socket);
-		auto command = reader.getRoot<NetworkCommand>();
+		[[maybe_unused]] auto command = reader.getRoot<NetworkCommand>();
 		assert(command.isStartLeaves());
 		net::send_MessageReader(downstream.control_socket, std::move(reader));
 	}

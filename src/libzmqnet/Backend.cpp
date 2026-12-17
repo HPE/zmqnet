@@ -427,8 +427,7 @@ static void callback_processor(zmq::context_t& ctx, std::string resultEndpoint, 
 		assert(command.getUser().getStreamId() == stream.id);
 
 		// Run user-provided callback. TODO: pass ArrayPtr instead of new heap array
-		auto resultHolder = callbackFunc(stream.id, command.getUser().getContent().asBytes());
-		auto result = resultHolder.asPtr();
+		auto result = callbackFunc(stream.id, command.getUser().getContent().asBytes());
 
 		// Create outgoing result message
 		if (result.size() > 0) {
@@ -437,7 +436,7 @@ static void callback_processor(zmq::context_t& ctx, std::string resultEndpoint, 
 			auto userResponse = response.initUser();
 			userResponse.setStreamId(stream.id);
 			auto const result_size = result.size();
-			userResponse.setContent(result);
+			userResponse.setContent(std::move(result));
 
 			// Set node bitset
 			userResponse.setNodes(kj::ArrayPtr<kj::byte const>

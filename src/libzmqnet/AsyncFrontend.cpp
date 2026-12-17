@@ -36,7 +36,7 @@ static void callback_processor(zmq::context_t& ctx, zmqnet::Stream const& stream
 	// Wait for stream create acknowledgement
 	{ log("%d: waiting for stream create ack\n", stream.id);
 		auto reader = net::recv_MessageReader(task_socket);
-		auto response = reader.getRoot<NetworkResponse>();
+		[[maybe_unused]] auto response = reader.getRoot<NetworkResponse>();
 		assert(response.isStream() && (response.getStream().getStreamId() == stream.id));
 	}
 
@@ -55,7 +55,7 @@ static void callback_processor(zmq::context_t& ctx, zmqnet::Stream const& stream
 
 		// If existing stream response, ignore
 		} else if (response.isStream()) {
-			auto const streamId = response.getStream().getStreamId();
+			[[maybe_unused]] auto const streamId = response.getStream().getStreamId();
 			assert(streamId == stream.id);
 			log("%d: existing stream on new communicator %02x\n", stream.id, communicatorId);
 
