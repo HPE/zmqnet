@@ -426,7 +426,7 @@ static void callback_processor(zmq::context_t& ctx, std::string resultEndpoint, 
 		// Check stream ID and user result
 		assert(command.getUser().getStreamId() == stream.id);
 
-		// Run user-provided callback. TODO: pass ArrayPtr instead of new heap array
+		// Run user-provided callback.
 		auto result = callbackFunc(stream.id, command.getUser().getContent().asBytes());
 
 		// Create outgoing result message
