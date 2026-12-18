@@ -33,6 +33,7 @@
 #include <capnp/message.h>
 #include <capnp/serialize-packed.h>
 #include "NetworkSchema.capnp.h"
+#include "UnalignedFlatArrayMessageReader.hpp"
 
 // External interface
 #include "zmqnet.hpp"
@@ -740,7 +741,7 @@ class ReaderStorage
 {
 public:
 	zmq::message_t message;
-	std::pair<int, capnp::UnalignedFlatArrayMessageReader> tagReaderPair;
+	std::pair<int, zmqnet::UnalignedFlatArrayMessageReader> tagReaderPair;
 
 	static inline auto extractTagReader(zmq::message_t& message)
 	{
@@ -750,15 +751,15 @@ public:
 		auto const tag = (int)message.data<unsigned char>()[0];
 		assert((0 < tag) && (tag <= 0xff));
 
-		// Rest of message contains capnp words
-		auto const messageWords = message.data<capnp::word>() + 1;
-		auto const messageWordsLen = (message.size() / sizeof(capnp::word)) - 1;
+		// Rest of message contains capnp words (not necessarily word-aligned)
+		auto const messageBytes = kj::arrayPtr(
+			message.data<const kj::byte>() + sizeof(capnp::word),
+			message.size() - sizeof(capnp::word));
 
-		auto messageArray = kj::arrayPtr(messageWords, messageWordsLen);
 		auto readerOptions = capnp::ReaderOptions
 			{ .traversalLimitInWords = 1 << 30 // Don't limit traversal depth
 		};
-		return std::make_pair(tag, capnp::UnalignedFlatArrayMessageReader(messageArray, readerOptions));
+		return std::make_pair(tag, zmqnet::UnalignedFlatArrayMessageReader(messageBytes, readerOptions));
 	}
 
 	ReaderStorage(ReaderStorage&& expiring)

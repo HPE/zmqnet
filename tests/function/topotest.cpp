@@ -71,7 +71,7 @@ int run_async_leafnode(Params const& beParams)
 	auto leafnode = zmqnet::AsyncBackend{beParams};
 
 	auto const node_id = beParams.node_id;
-	leafnode.registerCallback(TestStreamId, [node_id](zmqnet::Stream::Id const& streamId, zmqnet::ByteArray command) {
+	leafnode.registerCallback(TestStreamId, [node_id](zmqnet::Stream::Id const& streamId, zmqnet::ByteArrayPtr command) {
 		fprintf(stderr, "%d got command %s from stream %d\n", node_id, command.begin(), streamId);
 		assert(streamId == TestStreamId);
 		auto const result = std::to_string(node_id);
